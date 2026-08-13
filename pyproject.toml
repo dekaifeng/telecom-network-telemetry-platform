@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telecom-network-telemetry-platform"
+version = "0.1.0"
+description = "Synthetic telecom telemetry ingestion, normalization, alerting, and REST API"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{name = "Feng Dekai"}]
+dependencies = ["fastapi>=0.100", "uvicorn>=0.23", "pydantic>=2", "websockets>=12"]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.24", "pytest>=7", "ruff>=0.6"]
+
+[project.scripts]
+telemetry-demo = "telecom_telemetry.demo:main"
+telemetry-benchmark = "telecom_telemetry.benchmark:main"
+telemetry-server = "telecom_telemetry.server:main"
+telemetry-realtime-demo = "telecom_telemetry.realtime_demo:main"
+telemetry-backup = "telecom_telemetry.backup:backup_main"
+telemetry-restore = "telecom_telemetry.backup:restore_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

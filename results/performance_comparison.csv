@@ -1,0 +1,4 @@
+stage,devices,samples,batch_size,elapsed_s,throughput_samples_per_s
+default_sqlite,25,10000,250,45.39919894300692,220.26820368689243
+active_alert_index_only,25,10000,250,62.05119743599789,161.15724455300648
+wal_normal_and_alert_index,25,10000,250,0.9470533910061931,10559.06678014799

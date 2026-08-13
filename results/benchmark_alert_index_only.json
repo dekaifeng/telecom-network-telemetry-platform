@@ -1,0 +1,10 @@
+{
+  "devices": 25,
+  "samples_requested": 10000,
+  "samples_inserted": 10000,
+  "batch_size": 250,
+  "elapsed_s": 62.05119743599789,
+  "throughput_samples_per_s": 161.15724455300648,
+  "alerts_created": 75,
+  "active_alerts": 0
+}

@@ -1,0 +1,12 @@
+flowchart LR
+    C["Untrusted client"] --> H["X-API-Key authentication"]
+    H --> Q["Per-principal token bucket"]
+    Q --> Z{"Minimum role"}
+    Z -->|"viewer"| V["Read state, metrics, events"]
+    Z -->|"operator"| O["Ingest and alert operations"]
+    Z -->|"admin"| A["Device registration"]
+    V --> S["Domain service"]
+    O --> S
+    A --> S
+    S --> D[("SQLite")]
+    H --> J["JSON audit without secrets"]

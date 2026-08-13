@@ -1,0 +1,39 @@
+{
+  "runtime": {
+    "queue_capacity": 64,
+    "queue_size": 0,
+    "submitted": 32,
+    "processed": 30,
+    "duplicates": 1,
+    "rejected": 0,
+    "errors": 1,
+    "workers": 0
+  },
+  "events": {
+    "device_stale": 1,
+    "duplicate_ignored": 1,
+    "ingestion_error": 1,
+    "sample_ingested": 30
+  },
+  "platform": {
+    "device_count": 3,
+    "sample_count": 30,
+    "alert_count": 1,
+    "active_alert_count": 1,
+    "critical_active_alert_count": 1
+  },
+  "stale_device_ids": [
+    "edge-000"
+  ],
+  "edge_001_window": {
+    "device_id": "edge-001",
+    "since": "2026-01-01T00:01:10Z",
+    "until": "2026-01-01T00:02:00Z",
+    "sample_count": 10,
+    "mean_cpu_pct": 24.5,
+    "mean_latency_ms": 22.5,
+    "maximum_packet_loss_pct": 0.1,
+    "interface_availability_pct": 100.0
+  },
+  "dropped_subscriber_events": 0
+}

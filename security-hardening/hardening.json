@@ -1,0 +1,48 @@
+{
+  "repository": "telecom-network-telemetry-platform",
+  "evidence_basis": "source inspection, automated tests, and local real-process smoke; no production scan",
+  "selected_option": "application-api-key-rbac",
+  "desired_invariants": [
+    "all routes except health authenticate before state access",
+    "writes require operator or admin authority",
+    "secrets are excluded from URLs, source, audit records, and metric labels",
+    "request and event resources remain bounded",
+    "restore never replaces a target with an unverified database"
+  ],
+  "options": [
+    {
+      "id": "deployment-boundary-only",
+      "security_value": "reduces network exposure",
+      "complexity": "low",
+      "operational_burden": "proxy and firewall ownership",
+      "migration_risk": "low",
+      "performance_impact": "minimal application overhead",
+      "residual_risk": "all peers inside the boundary remain trusted"
+    },
+    {
+      "id": "application-api-key-rbac",
+      "security_value": "authenticates non-health routes and separates read/write authority",
+      "complexity": "medium",
+      "operational_burden": "key generation, distribution, rotation, and process restart",
+      "migration_risk": "low",
+      "performance_impact": "one digest scan and token-bucket check per request; not separately benchmarked",
+      "residual_risk": "bearer replay and process-local revocation and limits"
+    },
+    {
+      "id": "external-oidc-gateway",
+      "security_value": "central short-lived identity and policy integration",
+      "complexity": "high",
+      "operational_burden": "identity provider, TLS gateway, JWKS rotation, and on-call ownership",
+      "migration_risk": "medium-high",
+      "performance_impact": "gateway hop and token verification",
+      "residual_risk": "identity and gateway availability plus policy misconfiguration"
+    }
+  ],
+  "residual_risks": [
+    "TLS is external",
+    "no tenant isolation",
+    "no immutable audit sink",
+    "no distributed quota or revocation",
+    "recovery time and recovery point objectives are undefined"
+  ]
+}

@@ -1,0 +1,5 @@
+flowchart LR
+    C["Untrusted client"] --> T["TLS reverse proxy and network allow-list"]
+    T --> A["Open loopback FastAPI"]
+    A --> D[("SQLite")]
+    I["Peer inside trusted boundary"] --> A

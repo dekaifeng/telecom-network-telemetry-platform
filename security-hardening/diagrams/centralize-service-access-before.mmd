@@ -1,0 +1,6 @@
+flowchart LR
+    C["Any network client"] --> A["FastAPI: all routes open"]
+    A --> R["In-process service"]
+    R --> D[("SQLite telemetry and alerts")]
+    A --> W["WebSocket event stream"]
+    A -. "No principal identity" .-> L["Application logs"]

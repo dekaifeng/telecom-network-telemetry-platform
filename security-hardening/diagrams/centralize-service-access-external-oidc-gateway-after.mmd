@@ -1,0 +1,8 @@
+flowchart LR
+    C["User or service"] --> I["OIDC identity provider"]
+    C --> G["TLS gateway"]
+    I -->|"Short-lived token and JWKS"| G
+    G --> P["Central policy and distributed limits"]
+    P --> A["Private FastAPI"]
+    A --> D[("SQLite or managed database")]
+    G --> L["Central audit sink"]
