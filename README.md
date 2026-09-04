@@ -1,5 +1,14 @@
 # Telecom Network Telemetry Platform
 
+## Project timeline and provenance
+
+| Milestone | Date | Scope |
+|---|---|---|
+| Original experience context | Jul–Sep 2024 | Telecom network-management modules, API/data exchange, and communication-protocol simulation during an R&D internship. |
+| Independent backend reconstruction and public release | Aug 2026 | Built this synthetic telemetry backend as a companion portfolio implementation, separate from the digital-twin study and without employer code or data. |
+
+These dates distinguish the original internship experience from the later public portfolio build; the GitHub repository date refers only to the independent reconstruction.
+
 A from-scratch portfolio reconstruction of a small telecom network-management
 backend. It ingests synthetic device telemetry through protocol adapters,
 normalizes heterogeneous payloads, stores the latest state and history, applies
