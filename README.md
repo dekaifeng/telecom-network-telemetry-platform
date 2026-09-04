@@ -4,15 +4,22 @@
 
 | Milestone | Date | Scope |
 |---|---|---|
-| Original experience context | Jul–Sep 2024 | Telecom network-management modules, API/data exchange, and communication-protocol simulation during an R&D internship. |
-| Independent backend reconstruction and public release | Aug 2026 | Built this synthetic telemetry backend as a companion portfolio implementation, separate from the digital-twin study and without employer code or data. |
+| Engineering experience | Jul–Sep 2024 | During my R&D internship, I worked on telecom network-management modules, API/data exchange, and communication-protocol simulation. |
+| Public implementation and extension | Aug 2026 | I independently designed and built this synthetic telemetry backend as a companion implementation, separate from the digital-twin study. |
 
-These dates distinguish the original internship experience from the later public portfolio build; the GitHub repository date refers only to the independent reconstruction.
+The repository builds on my internship experience while keeping the public implementation independent: it contains no employer code, data, API schemas, topology, credentials, endpoints, or other proprietary IP.
 
-A from-scratch portfolio reconstruction of a small telecom network-management
-backend. It ingests synthetic device telemetry through protocol adapters,
+A public engineering implementation of a small telecom network-management
+backend, built from my earlier internship experience. It ingests synthetic
+device telemetry through protocol adapters,
 normalizes heterogeneous payloads, stores the latest state and history, applies
 deterministic alert rules, and exposes the results through a FastAPI REST API.
+
+> **My contribution and data boundary:** I implemented the protocol adapters,
+> normalized domain models, alert lifecycle, SQLite persistence, asynchronous
+> ingestion, WebSocket updates, RBAC and rate limiting, observability,
+> backup/restore tooling, tests, and benchmarks. All devices, measurements,
+> protocols, thresholds, and incident scenarios are fabricated.
 
 ## Scope
 
@@ -75,7 +82,7 @@ keys. `/metrics` exposes bounded-label Prometheus text to authenticated
 viewers. SQLite backup uses the online backup API and verifies integrity;
 restore verifies a temporary database before atomically replacing the target.
 See [the security and recovery runbook](docs/security.md) and the
-[hardening portfolio](security-hardening/hardening.md) for trust assumptions,
+[security-hardening notes](security-hardening/hardening.md) for trust assumptions,
 alternatives, and residual risk.
 
 ## Run
@@ -114,10 +121,10 @@ telemetry-restore backups/telemetry.db restored.db
 
 ## Data and security boundary
 
-This repository contains only fabricated devices, measurements, protocols,
+This public implementation contains only fabricated devices, measurements, protocols,
 thresholds, and incident scenarios. It does not include employer code, API
 schemas, credentials, topology, addresses, customer data, or operational
-telecom information. The service is an educational prototype, not a
+telecom information. The service is an engineering prototype, not a
 carrier-grade NMS, production security monitor, or high-availability system.
 API keys are bearer secrets, revocation and rate limits are process-local, TLS
 is not terminated by this application, and there is no tenant isolation or
