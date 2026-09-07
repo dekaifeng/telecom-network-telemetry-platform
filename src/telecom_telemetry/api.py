@@ -60,6 +60,8 @@ class AcknowledgeRequest(BaseModel):
 class QueueSubmitResponse(BaseModel):
     accepted: bool
     queue_size: int
+    job_id: str
+    persistent: bool
 
 
 class StaleDetectionResponse(BaseModel):
@@ -228,12 +230,22 @@ def create_app(
     )
     async def ingest_async(request: IngestRequest) -> QueueSubmitResponse:
         try:
-            accepted = await runtime.submit(request.protocol, request.payload)
+            job_id = await runtime.submit_job(request.protocol, request.payload)
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
-        if not accepted:
+        if job_id is None:
             raise HTTPException(status_code=429, detail="ingestion queue is full")
-        return QueueSubmitResponse(accepted=True, queue_size=runtime.queue.qsize())
+        return QueueSubmitResponse(
+            accepted=True, queue_size=runtime.queue.qsize(), job_id=job_id,
+            persistent=runtime.journal.persistent,
+        )
+
+    @app.get("/ingestion/jobs/{job_id}", dependencies=[Depends(require_role(Role.VIEWER))])
+    def ingestion_job(job_id: str):
+        receipt = runtime.journal.get(job_id)
+        if receipt is None:
+            raise HTTPException(status_code=404, detail="job receipt not found or expired")
+        return receipt
 
     @app.get(
         "/devices/{device_id}/latest",

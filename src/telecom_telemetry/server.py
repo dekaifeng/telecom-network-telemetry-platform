@@ -8,15 +8,21 @@ from pathlib import Path
 import uvicorn
 
 from .api import create_app
+from .jobs import JobJournal
+from .runtime import AsyncIngestionRuntime, EventBus
 from .security import SecurityManager
 from .service import TelemetryService
 from .sqlite_repository import SQLiteRepository
 
 
 def build_persistent_app(database: str | Path):
+    security = SecurityManager.from_environment()
     repository = SQLiteRepository(database)
+    service = TelemetryService(repository=repository)
+    bus = EventBus()
+    runtime = AsyncIngestionRuntime(service, bus, journal=JobJournal(database))
     return create_app(
-        TelemetryService(repository=repository), security=SecurityManager.from_environment()
+        service, event_bus=bus, runtime=runtime, security=security
     )
 
 

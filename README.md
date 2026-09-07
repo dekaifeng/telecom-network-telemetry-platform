@@ -1,5 +1,9 @@
 # Telecom Network Telemetry Platform
 
+Ingest synthetic telemetry, persist device history, and inspect alert lifecycles.
+[Run locally](#run) · [delivery and recovery](docs/realtime.md) ·
+[API architecture](docs/architecture.md).
+
 ## Project timeline and provenance
 
 | Milestone | Date | Scope |
@@ -62,6 +66,13 @@ queue counters at `/runtime/statistics`, and streams typed events from
 `/events/ws`. Queue capacity is bounded; overload produces HTTP 429. Slow
 WebSocket subscribers drop their oldest buffered event and increment an
 explicit loss counter rather than growing memory without limit.
+
+The persistent server now journals accepted jobs in SQLite before returning
+HTTP 202. Responses include `job_id` and `persistent`; query
+`GET /ingestion/jobs/{job_id}` for pending/running/processed/duplicate/failed.
+Pending and interrupted jobs replay on restart with sample-key deduplication.
+The latest 1,000 terminal receipts are retained. WebSocket events remain live
+notifications and are not a durable event stream.
 
 A deterministic scenario processes 30 valid samples while isolating one
 duplicate and one malformed payload, then identifies exactly one stale device.
