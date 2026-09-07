@@ -12,6 +12,7 @@ from enum import Enum
 from pydantic import BaseModel
 
 from .adapters import JsonTelemetryAdapter, KeyValueTelemetryAdapter, TelemetryAdapter
+from .jobs import JobJournal
 from .models import utc_now
 from .service import TelemetryService
 
@@ -82,6 +83,7 @@ class EventBus:
 class IngestionJob:
     protocol: str
     payload: str
+    job_id: str
 
 
 class AsyncIngestionRuntime:
@@ -93,10 +95,14 @@ class AsyncIngestionRuntime:
         queue_capacity: int = 1000,
         worker_count: int = 1,
         adapters: dict[str, TelemetryAdapter] | None = None,
+        journal: JobJournal | None = None,
     ) -> None:
         if queue_capacity <= 0 or worker_count <= 0:
             raise ValueError("queue capacity and worker count must be positive")
         self.service = service
+        self.journal = JobJournal() if journal is None else journal
+        self._start_lock = asyncio.Lock()
+        self._stopping = False
         self.event_bus = event_bus
         self.queue: asyncio.Queue[IngestionJob] = asyncio.Queue(queue_capacity)
         self.worker_count = worker_count
@@ -113,28 +119,39 @@ class AsyncIngestionRuntime:
         self._errors = 0
 
     async def start(self) -> None:
-        if not self._tasks:
+        async with self._start_lock:
+            if self._tasks or self._stopping:
+                return
             self._tasks = [
                 asyncio.create_task(self._worker(), name=f"telemetry-worker-{index}")
                 for index in range(self.worker_count)
             ]
+            for row in self.journal.recover():
+                await self.queue.put(IngestionJob(row["protocol"], row["payload"], row["id"]))
 
     async def submit(self, protocol: str, payload: str) -> bool:
+        return await self.submit_job(protocol, payload) is not None
+
+    async def submit_job(self, protocol: str, payload: str) -> str | None:
         await self.start()
         if protocol not in self.adapters:
             raise ValueError("unsupported protocol")
-        try:
-            self.queue.put_nowait(IngestionJob(protocol, payload))
-        except asyncio.QueueFull:
+        if self._stopping or self.queue.full():
             self._rejected += 1
-            return False
+            return None
+        job_id = self.journal.enqueue(protocol, payload, self.queue.maxsize + self.worker_count)
+        if job_id is None:
+            self._rejected += 1
+            return None
+        self.queue.put_nowait(IngestionJob(protocol, payload, job_id))
         self._submitted += 1
-        return True
+        return job_id
 
     async def drain(self) -> None:
         await self.queue.join()
 
     async def stop(self) -> None:
+        self._stopping = True
         await self.drain()
         for task in self._tasks:
             task.cancel()
@@ -158,9 +175,11 @@ class AsyncIngestionRuntime:
         while True:
             job = await self.queue.get()
             try:
+                self.journal.mark(job.job_id, "running")
                 sample, inserted = await asyncio.to_thread(
                     self.service.ingest, self.adapters[job.protocol], job.payload
                 )
+                self.journal.mark(job.job_id, "processed" if inserted else "duplicate")
                 if inserted:
                     self._processed += 1
                     await self.event_bus.publish(
@@ -174,6 +193,7 @@ class AsyncIngestionRuntime:
                     )
             except Exception as error:  # noqa: BLE001 - worker must isolate malformed jobs
                 self._errors += 1
+                self.journal.mark(job.job_id, "failed", type(error).__name__)
                 await self.event_bus.publish(
                     EventType.INGESTION_ERROR,
                     {"error_type": type(error).__name__, "message": str(error)},

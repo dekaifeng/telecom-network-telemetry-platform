@@ -1,5 +1,30 @@
 # Real-time ingestion and event delivery
 
+## Accepted-job recovery
+
+`telemetry-server` now uses an ingestion journal in the same SQLite file as
+telemetry. HTTP 202 means the job was journaled, not that its sample passed
+validation. The response includes a job ID and `persistent=true`. In-memory
+apps return `persistent=false` and cannot survive process loss.
+
+On startup, pending and running receipts replay in insertion order. A crash
+after sample insertion but before receipt completion can replay the same sample;
+the existing `(device_id, sequence)` uniqueness constraint suppresses it and
+marks the receipt `duplicate`. This is at-least-once processing with deduplicated
+samples, not atomic exactly-once sample/alert/event delivery. Journal commits use
+SQLite FULL synchronization; sample persistence retains its documented settings.
+
+Authenticated viewers can query `/ingestion/jobs/{job_id}`. Terminal receipts
+contain status and error type, never the input payload; stored payloads are
+cleared on completion. Only the latest 1,000 terminal receipts remain. A 404
+therefore means unknown or expired, not proof that processing never happened.
+Outstanding work is bounded; shutdown stops accepting work before draining.
+
+Use one application process per database. Recovery is not a multi-process work
+claim protocol. Backup includes the job table; restoring pending jobs can replay
+them, so preserve sample keys when interpreting restored results. WebSocket
+sequence numbers and runtime counters still restart with the process.
+
 Phase 3 adds a bounded `asyncio.Queue` in front of the synchronous application
 service. One worker is the default so accepted jobs preserve submission order;
 the worker executes validation and SQLite work in a thread, isolates malformed
@@ -40,7 +65,8 @@ device, and loses no subscriber events.
 
 ## Limits
 
-- The queue and event bus are process-local and disappear on restart.
+- The dispatch queue and event bus are process-local. The persistent server
+  reconstructs outstanding ingestion from SQLite; it does not replay old events.
 - There is no Kafka, MQTT broker, durable replay, consumer offset, or delivery
   acknowledgement.
 - Multiple Uvicorn workers would create independent queues and subscriber sets.
