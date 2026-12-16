@@ -92,7 +92,7 @@ def create_app(
         await runtime.stop()
 
     app = FastAPI(
-        title="Synthetic Telecom Telemetry API", version="0.3.0", lifespan=lifespan
+        title="Telecom Network Telemetry API", version="0.1.0", lifespan=lifespan
     )
     app.state.event_bus = event_bus
     app.state.runtime = runtime

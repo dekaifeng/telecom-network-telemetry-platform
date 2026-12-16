@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "telecom-network-telemetry-platform"
 version = "0.1.0"
-description = "Synthetic telecom telemetry ingestion, normalization, alerting, and REST API"
+description = "Telecom network telemetry ingestion, alerting, SQLite storage, and FastAPI service"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{name = "Feng Dekai"}]

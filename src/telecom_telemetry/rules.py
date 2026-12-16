@@ -1,4 +1,4 @@
-"""Deterministic alert evaluation and lifecycle transitions."""
+"""Threshold and stale-device alert evaluation."""
 
 from __future__ import annotations
 

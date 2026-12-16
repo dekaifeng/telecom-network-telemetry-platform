@@ -26,21 +26,22 @@ The repository protocol keeps API and rule code independent of persistence.
 
 SQLite uses primary keys `(device_id, sequence)` for duplicate suppression,
 foreign keys for referential integrity, indexes for latest/history and active
-alert queries, and transactions for batch insertion. WAL mode permits readers
-while a writer commits. `synchronous=NORMAL` avoids a sync operation on every
-transaction; it preserves database consistency but can lose the latest WAL
-transactions after operating-system or power failure. Carrier-grade durability
-would require explicit storage, replication, backup, and recovery objectives.
+alert queries, and transactions for batch insertion. WAL mode permits concurrent readers while a writer commits. `synchronous=NORMAL`
+avoids an fsync on every transaction; it preserves database consistency but can
+lose the most recent WAL transactions after an OS crash or power failure.
 
 The alert lifecycle supports opening, continuing, acknowledging, and resolving
 an incident. An in-process active-alert index removes repeated full repository
 scans while preserving acknowledgement metadata during continued violations.
 
-Phase 3 adds a bounded asynchronous queue before the same application service
-and a bounded event fan-out after it. REST state remains authoritative; the
-WebSocket stream is intentionally ephemeral. Offline detection and SQLite
-time-window aggregation are described in [the real-time note](realtime.md).
+For asynchronous ingestion, a bounded `asyncio.Queue` sits in front of
+`TelemetryService`, and a bounded `EventBus` fans out typed events after
+persistence. REST state remains authoritative; the WebSocket stream is
+ephemeral. Offline detection and SQLite time-window aggregation are described
+in [realtime.md](realtime.md).
 
-The project remains a single-process prototype. It has no authentication,
-authorization, TLS termination, distributed queue, multi-writer coordination,
-retention policy, horizontal scaling, or production observability backend.
+This is a single-process service. API-key authentication, role checks, and
+process-local rate limits are enforced at the FastAPI boundary (see
+[security.md](security.md)), while TLS termination, distributed queues,
+multi-writer coordination, retention policies, and horizontal scaling are out
+of scope.

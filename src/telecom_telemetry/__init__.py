@@ -1,4 +1,4 @@
-"""Synthetic telecom telemetry platform."""
+"""Telecom network telemetry ingestion, alerting, and API platform."""
 
 from .models import Alert, AlertSeverity, Device, PlatformStatistics, TelemetrySample
 from .runtime import AsyncIngestionRuntime, EventBus, PlatformEvent

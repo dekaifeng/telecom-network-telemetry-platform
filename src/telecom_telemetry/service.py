@@ -58,6 +58,18 @@ class TelemetryService:
                     self._update_alerts(sample)
         return samples, inserted
 
+    @staticmethod
+    def _preserve_alert_metadata(alert: Alert, existing: Alert | None) -> Alert:
+        if existing is None:
+            return alert
+        return alert.model_copy(
+            update={
+                "opened_at": existing.opened_at,
+                "acknowledged_at": existing.acknowledged_at,
+                "acknowledged_by": existing.acknowledged_by,
+            }
+        )
+
     def _update_alerts(self, sample: TelemetrySample) -> None:
         active = {alert.rule: alert for alert in evaluate(sample, self.thresholds)}
         existing = {
@@ -66,14 +78,7 @@ class TelemetryService:
             if device_id == sample.device_id
         }
         for rule, alert in active.items():
-            if rule in existing:
-                alert = alert.model_copy(
-                    update={
-                        "opened_at": existing[rule].opened_at,
-                        "acknowledged_at": existing[rule].acknowledged_at,
-                        "acknowledged_by": existing[rule].acknowledged_by,
-                    }
-                )
+            alert = self._preserve_alert_metadata(alert, existing.get(rule))
             self.repository.set_alert(alert)
             self._active_alerts[(sample.device_id, rule)] = alert
         for rule, alert in existing.items():
@@ -100,16 +105,10 @@ class TelemetryService:
                 age_s = max(0.0, (now - latest.timestamp).total_seconds())
                 key = (device.device_id, "device_stale")
                 if age_s >= timeout_s:
-                    alert = stale_alert(device.device_id, now, age_s)
-                    existing = self._active_alerts.get(key)
-                    if existing is not None:
-                        alert = alert.model_copy(
-                            update={
-                                "opened_at": existing.opened_at,
-                                "acknowledged_at": existing.acknowledged_at,
-                                "acknowledged_by": existing.acknowledged_by,
-                            }
-                        )
+                    alert = self._preserve_alert_metadata(
+                        stale_alert(device.device_id, now, age_s),
+                        self._active_alerts.get(key),
+                    )
                     self.repository.set_alert(alert)
                     self._active_alerts[key] = alert
                     opened_or_updated.append(alert)

@@ -1,4 +1,4 @@
-"""Thread-safe in-memory persistence used by the Phase 1 service."""
+"""Repository interface and thread-safe in-memory implementation."""
 
 from __future__ import annotations
 

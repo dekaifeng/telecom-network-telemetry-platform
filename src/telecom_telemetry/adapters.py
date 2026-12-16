@@ -1,10 +1,9 @@
-"""Adapters for two illustrative synthetic telemetry payload formats."""
+"""Protocol adapters for JSON and semicolon-delimited key-value telemetry payloads."""
 
 from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from datetime import datetime
 from typing import Any, ClassVar
 
 from pydantic import ValidationError
@@ -70,7 +69,7 @@ class KeyValueTelemetryAdapter(TelemetryAdapter):
         return _sample(
             {
                 "device_id": raw["device"],
-                "timestamp": datetime.fromisoformat(raw["timestamp"]),
+                "timestamp": raw["timestamp"],
                 "cpu_pct": raw["cpu"],
                 "memory_pct": raw["memory"],
                 "packet_loss_pct": raw["packet_loss"],

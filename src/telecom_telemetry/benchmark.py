@@ -1,4 +1,4 @@
-"""Deterministic SQLite ingestion benchmark for regression comparisons."""
+"""SQLite batch ingestion benchmark."""
 
 from __future__ import annotations
 

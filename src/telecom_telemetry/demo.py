@@ -1,4 +1,4 @@
-"""Generate a deterministic synthetic incident and print its API-ready state."""
+"""Run a small in-memory incident scenario and print the resulting state."""
 
 from __future__ import annotations
 

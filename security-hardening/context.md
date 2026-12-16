@@ -4,12 +4,10 @@
 
 - Source inspection of the FastAPI routes, async runtime, SQLite repository,
   server entry point, tests, and CI workflow.
-- Phase 3 real-process flow: WebSocket connection, HTTP queued ingestion,
+- End-to-end real-process flow: WebSocket connection, HTTP queued ingestion,
   SQLite persistence, event delivery, and graceful shutdown.
-- Phase 4 tests and real-process smoke covering authentication, authorization,
-  rate limiting, metrics, backup, and restore.
-- Source collection fingerprint used during the design review:
-  `de30145f6eabcc9de229df7382a5c1158de62e9ca175605e89735e4823e1e4ac`.
+- Automated tests and real-process smoke checks covering authentication,
+  authorization, rate limiting, metrics, backup, and restore.
 
 No vulnerability scanner, penetration test, production traffic, cloud
 configuration, or immutable pre-hardening release was available. Findings are
