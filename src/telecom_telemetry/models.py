@@ -77,3 +77,13 @@ class WindowStatistics(BaseModel):
     mean_latency_ms: float | None
     maximum_packet_loss_pct: float | None
     interface_availability_pct: float | None
+
+
+class DeadLetterEvent(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    event_id: int
+    occurred_at: datetime
+    source: str = Field(min_length=1, max_length=64)
+    payload_excerpt: str = Field(max_length=512)
+    reason: str = Field(min_length=1, max_length=512)

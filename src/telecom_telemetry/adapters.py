@@ -16,6 +16,8 @@ class PayloadError(ValueError):
 
 
 class TelemetryAdapter(ABC):
+    name: ClassVar[str] = "unknown"
+
     @abstractmethod
     def decode(self, payload: str) -> TelemetrySample:
         """Validate and normalize one payload."""
@@ -29,6 +31,8 @@ def _sample(values: dict[str, Any]) -> TelemetrySample:
 
 
 class JsonTelemetryAdapter(TelemetryAdapter):
+    name: ClassVar[str] = "json"
+
     def decode(self, payload: str) -> TelemetrySample:
         try:
             values = json.loads(payload)
@@ -41,6 +45,8 @@ class JsonTelemetryAdapter(TelemetryAdapter):
 
 class KeyValueTelemetryAdapter(TelemetryAdapter):
     """Decode `key=value` fields separated by semicolons."""
+
+    name: ClassVar[str] = "kv"
 
     _required: ClassVar[set[str]] = {
         "device",

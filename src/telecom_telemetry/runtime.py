@@ -8,12 +8,22 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
+from time import perf_counter
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
-from .adapters import JsonTelemetryAdapter, KeyValueTelemetryAdapter, TelemetryAdapter
+from .adapters import (
+    JsonTelemetryAdapter,
+    KeyValueTelemetryAdapter,
+    PayloadError,
+    TelemetryAdapter,
+)
 from .models import utc_now
 from .service import TelemetryService
+
+if TYPE_CHECKING:
+    from .observability import MetricsRegistry
 
 
 class EventType(str, Enum):
@@ -51,6 +61,10 @@ class EventBus:
         self._sequence = 0
         self._lock = asyncio.Lock()
         self.dropped_events = 0
+
+    @property
+    def active_subscribers(self) -> int:
+        return len(self._subscribers)
 
     async def publish(self, event_type: EventType, payload: dict[str, object]) -> PlatformEvent:
         async with self._lock:
@@ -93,11 +107,13 @@ class AsyncIngestionRuntime:
         queue_capacity: int = 1000,
         worker_count: int = 1,
         adapters: dict[str, TelemetryAdapter] | None = None,
+        metrics: MetricsRegistry | None = None,
     ) -> None:
         if queue_capacity <= 0 or worker_count <= 0:
             raise ValueError("queue capacity and worker count must be positive")
         self.service = service
         self.event_bus = event_bus
+        self.metrics = metrics
         self.queue: asyncio.Queue[IngestionJob] = asyncio.Queue(queue_capacity)
         self.worker_count = worker_count
         self.adapters = (
@@ -157,10 +173,17 @@ class AsyncIngestionRuntime:
     async def _worker(self) -> None:
         while True:
             job = await self.queue.get()
+            started = perf_counter()
             try:
                 sample, inserted = await asyncio.to_thread(
                     self.service.ingest, self.adapters[job.protocol], job.payload
                 )
+                if self.metrics is not None:
+                    self.metrics.observe_ingest(
+                        (perf_counter() - started) * 1000.0,
+                        inserted=int(inserted),
+                        duplicates=int(not inserted),
+                    )
                 if inserted:
                     self._processed += 1
                     await self.event_bus.publish(
@@ -174,6 +197,8 @@ class AsyncIngestionRuntime:
                     )
             except Exception as error:  # noqa: BLE001 - worker must isolate malformed jobs
                 self._errors += 1
+                if isinstance(error, PayloadError) and self.metrics is not None:
+                    self.metrics.observe_dlq()
                 await self.event_bus.publish(
                     EventType.INGESTION_ERROR,
                     {"error_type": type(error).__name__, "message": str(error)},

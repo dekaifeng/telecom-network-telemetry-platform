@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from threading import RLock
 
-from .adapters import TelemetryAdapter
+from .adapters import PayloadError, TelemetryAdapter
 from .models import Alert, Device, TelemetrySample
 from .repository import InMemoryRepository, Repository
 from .rules import Thresholds, evaluate, resolved_alert, stale_alert
@@ -33,7 +33,15 @@ class TelemetryService:
             self.repository.add_device(device)
 
     def ingest(self, adapter: TelemetryAdapter, payload: str) -> tuple[TelemetrySample, bool]:
-        sample = adapter.decode(payload)
+        try:
+            sample = adapter.decode(payload)
+        except PayloadError as error:
+            self.repository.add_dead_letter(
+                source=getattr(adapter, "name", type(adapter).__name__),
+                raw_payload=payload,
+                reason=str(error),
+            )
+            raise
         if self.repository.device(sample.device_id) is None:
             raise UnknownDeviceError(sample.device_id)
         with self._lock:
@@ -45,7 +53,18 @@ class TelemetryService:
     def ingest_batch(
         self, adapter: TelemetryAdapter, payloads: list[str]
     ) -> tuple[list[TelemetrySample], list[bool]]:
-        samples = [adapter.decode(payload) for payload in payloads]
+        samples: list[TelemetrySample] = []
+        source = getattr(adapter, "name", type(adapter).__name__)
+        for payload in payloads:
+            try:
+                samples.append(adapter.decode(payload))
+            except PayloadError as error:
+                self.repository.add_dead_letter(
+                    source=source,
+                    raw_payload=payload,
+                    reason=str(error),
+                )
+                raise
         unknown = sorted(
             {sample.device_id for sample in samples if self.repository.device(sample.device_id) is None}
         )

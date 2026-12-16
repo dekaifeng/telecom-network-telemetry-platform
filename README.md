@@ -21,7 +21,7 @@ Protocol adapters ──► TelemetryService ──► Repository (SQLite / in-m
 - **Persistence** (`src/telecom_telemetry/sqlite_repository.py`, `repository.py`): repository protocol with an in-memory backend for unit tests and a SQLite backend using `(device_id, sequence)` primary keys for idempotent ingestion, transactional batch inserts, indexed history/window queries, and WAL mode.
 - **Alert lifecycle** (`src/telecom_telemetry/rules.py`, `service.py`): opens, updates, acknowledges, and resolves threshold alerts (`interface_down`, `packet_loss`, `cpu_high`, `latency_high`) and stale-device alerts (`device_stale`) while preserving acknowledgement metadata across continued violations.
 - **Async ingestion & live events** (`src/telecom_telemetry/runtime.py`): bounded `asyncio.Queue` (`/ingest/async`) that returns HTTP 429 under saturation, isolates malformed jobs without stopping workers, and fans out typed events over `/events/ws`. Slow WebSocket subscribers drop their oldest buffered event and increment an explicit drop counter.
-- **Security & operations** (`src/telecom_telemetry/security.py`, `observability.py`, `backup.py`): fail-closed `X-API-Key` authentication (SHA-256 digests, constant-time comparison), `viewer` / `operator` / `admin` RBAC, process-local token-bucket rate limits, JSON audit logging without secrets or request bodies, bounded-label Prometheus `/metrics`, and verified online SQLite backup/restore commands.
+- **Security & operations** (`src/telecom_telemetry/security.py`, `observability.py`, `backup.py`): fail-closed `X-API-Key` authentication (SHA-256 digests, constant-time comparison), `viewer` / `operator` / `admin` RBAC, process-local token-bucket rate limits, JSON audit logging without secrets or request bodies, SQLite dead-letter queue (`dead_letter_events` + `GET /api/v1/dlq`) for malformed payloads, Prometheus `/metrics` (`text/plain; version=0.0.4`) with ingest latency histograms and slow-consumer drop counters, and verified online SQLite backup/restore commands.
 
 ## Benchmark Results
 
@@ -36,6 +36,20 @@ Running `telemetry-benchmark` across 25 devices and 10,000 JSON samples (batch s
 Profiling with `cProfile` showed SQLite transaction commits taking ~83% of runtime. Enabling WAL mode with `synchronous=NORMAL` improved ingestion throughput by **47.9x** while preserving all 10,000 samples and 75 generated alert records. Raw benchmark artifacts are stored in `results/` and discussed in [docs/performance.md](docs/performance.md).
 
 In the real-time demo (`telemetry-realtime-demo`), 30 valid samples, 1 duplicate, and 1 malformed payload are processed across 3 devices, 1 stale device is flagged, and all 33 expected events are delivered with zero subscriber drops.
+
+### Observability, DLQ & Burst-Latency Benchmark
+
+Running `python -m telecom_telemetry.chaos_benchmark` against the full FastAPI + SQLite WAL stack across 20 devices exercises steady load, a 5x concurrent burst with a slow WebSocket consumer (`subscriber_capacity=16`), and a fault-injected 5x burst with 15% malformed payloads:
+
+| Workload | Throughput | P50 (ms) | P95 (ms) | P99 (ms) | DLQ Captured | Slow-Consumer Drops |
+|---|---:|---:|---:|---:|---:|---:|
+| Steady (1x, 300 req) | 370.3 req/s | 2.64 | 3.29 | 3.62 | 0 | 0 |
+| Burst (5x, 1,500 req) | 484.5 req/s | 7.44 | 10.56 | 23.11 | 0 | 467 |
+| Burst (5x) + 15% Faults | 532.2 req/s | 6.83 | 9.73 | 21.20 | 215 | 252 |
+
+All 215 malformed payloads in the fault-injected burst were captured in SQLite `dead_letter_events` (verified identically across `GET /api/v1/dlq` and `telemetry_dlq_events_total` at `GET /metrics`) without degrading healthy ingest latency, while slow-consumer backpressure dropped overflowed events instead of stalling ingestion.
+
+![Burst latency percentiles and empirical CDF with DLQ and backpressure counts](results/burst_latency_observability.png)
 
 ## Quick Start
 
@@ -54,6 +68,7 @@ pytest -q
 telemetry-demo
 telemetry-realtime-demo
 telemetry-benchmark --devices 25 --samples 10000 --batch-size 250
+python -m telecom_telemetry.chaos_benchmark
 ```
 
 ### Run the persistent API server
