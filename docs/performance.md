@@ -1,10 +1,9 @@
 # Performance experiment
 
-The deterministic benchmark generates 10,000 JSON samples for 25 fabricated
-edge devices and ingests them in batches of 250 into a temporary SQLite file.
-Every run uses the same payload sequence and alert incidents. Wall-clock values
-are measurements on one Ubuntu 22.04 development machine, not service-level
-objectives or portable production capacity claims.
+The benchmark generates 10,000 synthetic JSON samples across 25 edge devices
+and ingests them in batches of 250 into a temporary SQLite file. Every run uses
+the same payload sequence and alert incidents. Wall-clock numbers below were
+measured on an Ubuntu 22.04 development machine.
 
 | Stage | Throughput | Elapsed |
 |---|---:|---:|

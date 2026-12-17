@@ -1,10 +1,9 @@
-"""Adapters for two illustrative synthetic telemetry payload formats."""
+"""Protocol adapters for JSON and semicolon-delimited key-value telemetry payloads."""
 
 from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from datetime import datetime
 from typing import Any, ClassVar
 
 from pydantic import ValidationError
@@ -17,6 +16,8 @@ class PayloadError(ValueError):
 
 
 class TelemetryAdapter(ABC):
+    name: ClassVar[str] = "unknown"
+
     @abstractmethod
     def decode(self, payload: str) -> TelemetrySample:
         """Validate and normalize one payload."""
@@ -30,6 +31,8 @@ def _sample(values: dict[str, Any]) -> TelemetrySample:
 
 
 class JsonTelemetryAdapter(TelemetryAdapter):
+    name: ClassVar[str] = "json"
+
     def decode(self, payload: str) -> TelemetrySample:
         try:
             values = json.loads(payload)
@@ -42,6 +45,8 @@ class JsonTelemetryAdapter(TelemetryAdapter):
 
 class KeyValueTelemetryAdapter(TelemetryAdapter):
     """Decode `key=value` fields separated by semicolons."""
+
+    name: ClassVar[str] = "kv"
 
     _required: ClassVar[set[str]] = {
         "device",
@@ -70,7 +75,7 @@ class KeyValueTelemetryAdapter(TelemetryAdapter):
         return _sample(
             {
                 "device_id": raw["device"],
-                "timestamp": datetime.fromisoformat(raw["timestamp"]),
+                "timestamp": raw["timestamp"],
                 "cpu_pct": raw["cpu"],
                 "memory_pct": raw["memory"],
                 "packet_loss_pct": raw["packet_loss"],

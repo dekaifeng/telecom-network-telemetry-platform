@@ -1,4 +1,4 @@
-"""Deterministic end-to-end scenario for the asynchronous runtime."""
+"""End-to-end demo for async ingestion, stale detection, and live event delivery."""
 
 from __future__ import annotations
 

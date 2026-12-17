@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
 
 from .models import (
     Alert,
     AlertSeverity,
+    DeadLetterEvent,
     Device,
     PlatformStatistics,
     TelemetrySample,
     WindowStatistics,
+    utc_now,
 )
 
 
@@ -61,6 +63,15 @@ class SQLiteRepository:
                     acknowledged_by TEXT
                 );
                 CREATE INDEX IF NOT EXISTS alerts_active ON alerts(active, severity);
+                CREATE TABLE IF NOT EXISTS dead_letter_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    occurred_at TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    payload_excerpt TEXT NOT NULL,
+                    reason TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS dead_letter_occurred_at
+                    ON dead_letter_events(occurred_at DESC);
                 """
             )
 
@@ -245,3 +256,44 @@ class SQLiteRepository:
             until=until,
             **dict(row),
         )
+
+    def add_dead_letter(
+        self,
+        source: str,
+        raw_payload: str,
+        reason: str,
+        occurred_at: datetime | None = None,
+    ) -> DeadLetterEvent:
+        timestamp = utc_now() if occurred_at is None else occurred_at.astimezone(timezone.utc)
+        source_trimmed = source[:64]
+        excerpt = raw_payload[:512]
+        reason_trimmed = reason[:512]
+        with self._lock, self._connection:
+            cursor = self._connection.execute(
+                """INSERT INTO dead_letter_events(occurred_at, source, payload_excerpt, reason)
+                VALUES (?, ?, ?, ?)""",
+                (timestamp.isoformat(), source_trimmed, excerpt, reason_trimmed),
+            )
+            event_id = int(cursor.lastrowid)
+        return DeadLetterEvent(
+            event_id=event_id,
+            occurred_at=timestamp,
+            source=source_trimmed,
+            payload_excerpt=excerpt,
+            reason=reason_trimmed,
+        )
+
+    def dead_letters(self, limit: int = 100) -> list[DeadLetterEvent]:
+        with self._lock:
+            rows = self._connection.execute(
+                """SELECT event_id, occurred_at, source, payload_excerpt, reason
+                FROM dead_letter_events ORDER BY event_id DESC LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        return [DeadLetterEvent.model_validate(dict(row)) for row in rows]
+
+    def dead_letter_count(self) -> int:
+        with self._lock:
+            return int(
+                self._connection.execute("SELECT COUNT(*) FROM dead_letter_events").fetchone()[0]
+            )

@@ -1,10 +1,10 @@
 # Real-time ingestion and event delivery
 
-Phase 3 adds a bounded `asyncio.Queue` in front of the synchronous application
-service. One worker is the default so accepted jobs preserve submission order;
-the worker executes validation and SQLite work in a thread, isolates malformed
-jobs, and continues with later input. Queue saturation returns HTTP 429 rather
-than allowing unbounded memory growth.
+Asynchronous ingestion puts a bounded `asyncio.Queue` in front of the
+synchronous application service. One worker is the default so accepted jobs
+preserve submission order; the worker executes validation and SQLite work in a
+thread, isolates malformed jobs, and continues with later input. Queue
+saturation returns HTTP 429 rather than allowing unbounded memory growth.
 
 Every successful sample, ignored duplicate, isolated ingestion error, alert
 acknowledgement, and detected stale device becomes a typed platform event.

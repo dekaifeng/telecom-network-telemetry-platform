@@ -1,19 +1,21 @@
-"""Thread-safe in-memory persistence used by the Phase 1 service."""
+"""Repository interface and thread-safe in-memory implementation."""
 
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from threading import RLock
 from typing import Protocol
 
 from .models import (
     Alert,
     AlertSeverity,
+    DeadLetterEvent,
     Device,
     PlatformStatistics,
     TelemetrySample,
     WindowStatistics,
+    utc_now,
 )
 
 
@@ -32,6 +34,15 @@ class Repository(Protocol):
     def window_statistics(
         self, device_id: str, since: datetime, until: datetime
     ) -> WindowStatistics: ...
+    def add_dead_letter(
+        self,
+        source: str,
+        raw_payload: str,
+        reason: str,
+        occurred_at: datetime | None = None,
+    ) -> DeadLetterEvent: ...
+    def dead_letters(self, limit: int = 100) -> list[DeadLetterEvent]: ...
+    def dead_letter_count(self) -> int: ...
 
 
 class InMemoryRepository:
@@ -40,6 +51,7 @@ class InMemoryRepository:
         self._samples: dict[str, list[TelemetrySample]] = defaultdict(list)
         self._alerts: dict[str, Alert] = {}
         self._seen: set[tuple[str, int]] = set()
+        self._dead_letters: list[DeadLetterEvent] = []
         self._lock = RLock()
 
     def add_device(self, device: Device) -> None:
@@ -138,3 +150,30 @@ class InMemoryRepository:
                 100.0 * sum(sample.interface_up for sample in samples) / count if count else None
             ),
         )
+
+    def add_dead_letter(
+        self,
+        source: str,
+        raw_payload: str,
+        reason: str,
+        occurred_at: datetime | None = None,
+    ) -> DeadLetterEvent:
+        timestamp = utc_now() if occurred_at is None else occurred_at.astimezone(timezone.utc)
+        with self._lock:
+            event = DeadLetterEvent(
+                event_id=len(self._dead_letters) + 1,
+                occurred_at=timestamp,
+                source=source[:64],
+                payload_excerpt=raw_payload[:512],
+                reason=reason[:512],
+            )
+            self._dead_letters.append(event)
+            return event
+
+    def dead_letters(self, limit: int = 100) -> list[DeadLetterEvent]:
+        with self._lock:
+            return list(reversed(self._dead_letters[-limit:]))
+
+    def dead_letter_count(self) -> int:
+        with self._lock:
+            return len(self._dead_letters)

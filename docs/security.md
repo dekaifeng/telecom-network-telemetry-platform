@@ -43,14 +43,14 @@ metrics with external retention and access controls if persistence is needed.
 Create a consistent online backup while the server is running:
 
 ```bash
-telemetry-backup telemetry.db backups/telemetry-$(date +%F).db
+telemetry-backup --database telemetry.db --output backups/telemetry-$(date +%F).db
 ```
 
 The command refuses to overwrite an existing destination and runs SQLite
 `integrity_check` on the result. Restore to a stopped service and a new target:
 
 ```bash
-telemetry-restore backups/telemetry-2026-08-14.db restored.db
+telemetry-restore --backup backups/telemetry-2026-08-14.db --output restored.db
 ```
 
 Restore first verifies the source, copies it to a temporary file, verifies that

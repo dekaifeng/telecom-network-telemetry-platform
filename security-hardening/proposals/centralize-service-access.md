@@ -103,5 +103,5 @@ the pre-rollout database and a verified online backup.
 
 Bearer replay, environment disclosure, process-local quotas and revocation,
 non-immutable audit logs, lack of TLS termination, and absent tenant isolation
-remain. Moving beyond a local portfolio deployment should trigger the OIDC
-gateway option and a separate deployment threat model.
+remain. Moving beyond a local deployment should trigger the OIDC gateway option
+and a separate deployment threat model.

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "telecom-network-telemetry-platform"
 version = "0.1.0"
-description = "Synthetic telecom telemetry ingestion, normalization, alerting, and REST API"
+description = "Telecom network telemetry ingestion, alerting, SQLite storage, and FastAPI service"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{name = "Feng Dekai"}]
@@ -17,6 +17,7 @@ dev = ["httpx>=0.24", "pytest>=7", "ruff>=0.6"]
 [project.scripts]
 telemetry-demo = "telecom_telemetry.demo:main"
 telemetry-benchmark = "telecom_telemetry.benchmark:main"
+telemetry-chaos-benchmark = "telecom_telemetry.chaos_benchmark:main"
 telemetry-server = "telecom_telemetry.server:main"
 telemetry-realtime-demo = "telecom_telemetry.realtime_demo:main"
 telemetry-backup = "telecom_telemetry.backup:backup_main"

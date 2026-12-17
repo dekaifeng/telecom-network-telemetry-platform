@@ -23,8 +23,16 @@ from pydantic import BaseModel, Field
 from starlette.responses import PlainTextResponse
 
 from .adapters import JsonTelemetryAdapter, KeyValueTelemetryAdapter, PayloadError
-from .models import Alert, Device, PlatformStatistics, TelemetrySample, WindowStatistics, utc_now
-from .observability import AuditLogger, MetricsRegistry
+from .models import (
+    Alert,
+    DeadLetterEvent,
+    Device,
+    PlatformStatistics,
+    TelemetrySample,
+    WindowStatistics,
+    utc_now,
+)
+from .observability import PROMETHEUS_CONTENT_TYPE, AuditLogger, MetricsRegistry
 from .runtime import AsyncIngestionRuntime, EventBus, EventType, RuntimeStatistics
 from .security import (
     AuthenticationError,
@@ -76,13 +84,13 @@ def create_app(
 ) -> FastAPI:
     service = TelemetryService() if service is None else service
     event_bus = EventBus() if event_bus is None else event_bus
+    metrics = MetricsRegistry() if metrics is None else metrics
     runtime = (
-        AsyncIngestionRuntime(service, event_bus, queue_capacity=1000)
+        AsyncIngestionRuntime(service, event_bus, queue_capacity=1000, metrics=metrics)
         if runtime is None
         else runtime
     )
     security = SecurityManager.deny_all() if security is None else security
-    metrics = MetricsRegistry() if metrics is None else metrics
     audit_logger = AuditLogger() if audit_logger is None else audit_logger
 
     @asynccontextmanager
@@ -92,7 +100,7 @@ def create_app(
         await runtime.stop()
 
     app = FastAPI(
-        title="Synthetic Telecom Telemetry API", version="0.3.0", lifespan=lifespan
+        title="Telecom Network Telemetry API", version="0.1.0", lifespan=lifespan
     )
     app.state.event_bus = event_bus
     app.state.runtime = runtime
@@ -183,12 +191,19 @@ def create_app(
         adapter = adapters.get(request.protocol)
         if adapter is None:
             raise HTTPException(status_code=400, detail="unsupported protocol")
+        started = perf_counter()
         try:
             sample, inserted = service.ingest(adapter, request.payload)
         except PayloadError as error:
+            metrics.observe_dlq()
             raise HTTPException(status_code=422, detail=str(error)) from error
         except UnknownDeviceError as error:
             raise HTTPException(status_code=404, detail=f"unknown device: {error}") from error
+        metrics.observe_ingest(
+            (perf_counter() - started) * 1000.0,
+            inserted=int(inserted),
+            duplicates=int(not inserted),
+        )
         await event_bus.publish(
             EventType.SAMPLE_INGESTED if inserted else EventType.DUPLICATE_IGNORED,
             sample.model_dump(mode="json"),
@@ -204,13 +219,20 @@ def create_app(
         adapter = adapters.get(request.protocol)
         if adapter is None:
             raise HTTPException(status_code=400, detail="unsupported protocol")
+        started = perf_counter()
         try:
             samples, inserted = service.ingest_batch(adapter, request.payloads)
         except PayloadError as error:
+            metrics.observe_dlq()
             raise HTTPException(status_code=422, detail=str(error)) from error
         except UnknownDeviceError as error:
             raise HTTPException(status_code=404, detail=f"unknown device: {error}") from error
         count = sum(inserted)
+        metrics.observe_ingest(
+            (perf_counter() - started) * 1000.0,
+            inserted=count,
+            duplicates=len(inserted) - count,
+        )
         for sample, was_inserted in zip(samples, inserted):
             await event_bus.publish(
                 EventType.SAMPLE_INGESTED if was_inserted else EventType.DUPLICATE_IGNORED,
@@ -336,12 +358,22 @@ def create_app(
         return StaleDetectionResponse(stale_devices=len(detected))
 
     @app.get(
-        "/metrics",
-        response_class=PlainTextResponse,
+        "/api/v1/dlq",
+        response_model=list[DeadLetterEvent],
         dependencies=[Depends(require_role(Role.VIEWER))],
     )
-    def prometheus_metrics() -> str:
-        return metrics.render(runtime, event_bus)
+    def dead_letter_queue(limit: int = Query(100, ge=1, le=1000)) -> list[DeadLetterEvent]:
+        return service.repository.dead_letters(limit=limit)
+
+    @app.get(
+        "/metrics",
+        dependencies=[Depends(require_role(Role.VIEWER))],
+    )
+    def prometheus_metrics() -> PlainTextResponse:
+        return PlainTextResponse(
+            metrics.render(runtime, event_bus, service=service),
+            media_type=PROMETHEUS_CONTENT_TYPE,
+        )
 
     @app.websocket("/events/ws")
     async def live_events(websocket: WebSocket) -> None:

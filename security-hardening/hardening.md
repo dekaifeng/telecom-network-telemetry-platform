@@ -1,10 +1,10 @@
-# Security hardening portfolio
+# Security hardening notes
 
 ## Decision
 
 The selected implementation is **application API keys with role-based access
 control**. It is the smallest control that closes the previously open API while
-remaining self-contained and reproducible for this portfolio. It is paired with
+remaining self-contained and easy to run locally. It is paired with
 per-principal rate limits, invalid-attempt throttling, structured audit records,
 protected Prometheus metrics, and checked SQLite backup/restore.
 
